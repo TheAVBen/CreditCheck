@@ -188,6 +188,10 @@ func (o *orchestrator) runStage(testID string, idx int, st StageResult, set Sett
 		PacketSize: set.PacketSize, ProbeIntervalMs: set.ProbeIntervalMs,
 		Dante: set.Dante, DanteIntervalUs: set.DanteIntervalUs, DantePacketSize: set.DantePacketSize,
 	}
+	if st.Kind == "idle" {
+		spec.PacketSize = 64
+		spec.Dante = false
+	}
 	if set.Direction != "down" {
 		spec.UpBps = bps
 	}
@@ -267,7 +271,7 @@ func (o *orchestrator) runStage(testID string, idx int, st StageResult, set Sett
 	var dd *udptest.Sender
 	if spec.Dante {
 		dd = &udptest.Sender{Conn: o.srv.udp.timing, To: timingAddr, Session: spec.Session, Stream: proto.StreamDanteDown,
-			IPSize: spec.DantePacketSize, Interval: time.Duration(spec.DanteIntervalUs) * time.Microsecond, Precise: true}
+			IPSize: spec.DantePacketSize, Interval: time.Duration(spec.DanteIntervalUs) * time.Microsecond}
 		wg.Add(1)
 		go func() { defer wg.Done(); dd.Run(dur, stop) }()
 	}

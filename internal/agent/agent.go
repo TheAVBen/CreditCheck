@@ -58,7 +58,7 @@ func Run(ctx context.Context, o Options) error {
 		if time.Since(start) > 30*time.Second {
 			backoff = time.Second
 		}
-		log.Printf("agent: connection to %s ended (%v), retrying in %s", ws.String(), err, backoff)
+		log.Printf("agent: connection to %s ended (%v), retrying in %s", u.Host, err, backoff)
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
@@ -88,7 +88,11 @@ func session(ctx context.Context, wsURL string, o Options) error {
 	}
 	host, _ := os.Hostname()
 	send(udptest.CtrlMsg{Type: "hello", Name: o.Name, Version: o.Version, Host: host, KernelTS: udptest.KernelTimestamps})
-	log.Printf("agent %q: connected to %s (UDP target %s)", o.Name, wsURL, o.UDPHost)
+	shown := wsURL
+	if i := strings.IndexByte(shown, '?'); i >= 0 {
+		shown = shown[:i]
+	}
+	log.Printf("agent %q: connected to %s (UDP target %s)", o.Name, shown, o.UDPHost)
 
 	go func() { <-ctx.Done(); c.Close() }()
 	c.SetPingHandler(func(s string) error {

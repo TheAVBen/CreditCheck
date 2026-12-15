@@ -1,0 +1,16 @@
+# End-to-end check on one machine: server and agent in two containers on a
+# bridge network. Used for development; not needed in production.
+#   docker compose -f docker-compose.e2e.yml up -d
+#   docker compose -f docker-compose.e2e.yml exec server /netcheck run --agent e2e-agent
+services:
+  server:
+    image: netcheck:dev
+    command: ["server"]
+    ports: ["127.0.0.1:18080:8080/tcp"]
+    volumes: ["e2e-data:/data"]
+  agent:
+    image: netcheck:dev
+    command: ["agent", "--server", "http://server:8080", "--name", "e2e-agent"]
+    depends_on: [server]
+volumes:
+  e2e-data:

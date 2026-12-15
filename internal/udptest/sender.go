@@ -15,6 +15,7 @@ import (
 // exact; short-term the stream can only burst by the amount the OS sleep
 // overshoots, and a stalled sender never catches up by more than MaxCatchUp
 // (it records the shortfall instead of dumping a burst onto the network).
+// MaxCatchUp is the larger of 5 ms and two packet intervals.
 type Sender struct {
 	Conn     *net.UDPConn
 	To       *net.UDPAddr // nil for a connected socket
@@ -30,7 +31,7 @@ type Sender struct {
 	elapsed time.Duration
 }
 
-const MaxCatchUp = 2 * time.Millisecond
+const MaxCatchUp = 5 * time.Millisecond
 
 func (s *Sender) Sent() uint64       { return s.sent.Load() }
 func (s *Sender) SendErrors() uint64 { return s.errs.Load() }
@@ -67,6 +68,10 @@ func (s *Sender) Run(dur time.Duration, stop <-chan struct{}) {
 	h := proto.Header{Type: proto.TypeLoad, Stream: s.Stream, Session: s.Session}
 	h.Marshal(buf)
 
+	catchUp := MaxCatchUp
+	if 2*iv > catchUp {
+		catchUp = 2 * iv
+	}
 	start := time.Now()
 	end := start.Add(dur)
 	// Number of packets due by time t is floor((t-start)/iv)+1; track the
@@ -87,8 +92,8 @@ func (s *Sender) Run(dur time.Duration, stop <-chan struct{}) {
 			wait(next.Sub(now), s.Precise)
 			continue
 		}
-		if now.Sub(next) > MaxCatchUp {
-			next = now.Add(-MaxCatchUp)
+		if now.Sub(next) > catchUp {
+			next = now.Add(-catchUp)
 		}
 		for !next.After(now) && next.Before(end) {
 			proto.PutSeq(buf, seq)

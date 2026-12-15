@@ -92,7 +92,7 @@ func RateTest(t *TestResult) {
 				jit = nanMax(jit, s.JitterMs)
 			}
 		}
-		if !math.IsNaN(loss) {
+		if t.Mode != "browser" && !math.IsNaN(loss) {
 			vals["loss_pct"] = loss
 		}
 		if !math.IsNaN(jit) {

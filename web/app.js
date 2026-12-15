@@ -236,7 +236,7 @@ function renderResults(test) {
     const target = s.kind === 'idle' ? '' : `<span class="sub">target ${fmt(s.target_mbps, 0)}</span>`;
     const main = `<tr class="stage" data-i="${i}"><td class="txt"><b>${esc(s.name)}</b>${target}${s.error ? `<span class="sub bad">${esc(s.error)}</span>` : ''}</td>
       <td>${s.down ? fmt(s.down.rx_mbps, 2) : '–'}${sub(s.down)}</td><td>${s.up ? fmt(s.up.rx_mbps, 2) : '–'}${sub(s.up)}</td>
-      <td>${pair(s.down, s.up, 3, 'loss_pct')}</td><td>${rtt}</td><td>${s.added_latency_ms !== undefined && s.added_latency_ms !== null ? fmt(s.added_latency_ms, 3) : '–'}</td>
+      <td>${test.mode === 'browser' ? 'N/A' : pair(s.down, s.up, 3, 'loss_pct')}</td><td>${rtt}</td><td>${s.added_latency_ms !== undefined && s.added_latency_ms !== null ? fmt(s.added_latency_ms, 3) : '–'}</td>
       <td>${pair(s.down, s.up, 3, 'jitter_ms')}</td><td>${pair(s.down, s.up, 3, 'pdv_p99_ms')}</td>${dante}<td>${ratingPill(s.rating)}</td></tr>`;
     if (!state.openRows.has(i)) return main;
     const ms = (s.metrics || []).map((m) => `<div class="metric"><span>${esc(m.label)}<span class="sub v">${fmt(m.value, m.unit === 'ms' ? 3 : 2)} ${esc(m.unit)}</span></span>${ratingPill(m.rating)}</div>`).join('');
@@ -256,7 +256,7 @@ function renderResults(test) {
     ? `<a class="btn small" href="api/results/${esc(test.id)}?download=1">JSON</a><a class="btn small" href="api/results/${esc(test.id)}/csv">CSV</a>` : '';
   $('#resultActions').innerHTML = acts;
   const notes = [];
-  if (test.mode === 'browser') notes.push('Browser mode: TCP via WebSocket. Loss is always 0 because TCP retransmits, so problems show as latency, jitter and lower throughput instead. Browser timers add up to a few ms of their own jitter.');
+  if (test.mode === 'browser') notes.push('Browser mode: TCP via WebSocket. Packet loss is unavailable because TCP retransmits, so problems show as latency, jitter and lower throughput instead. Browser timers add up to a few ms of their own jitter.');
   if (test.mode === 'agent' && !test.kernel_timestamps) notes.push('Receive times came from user space, not the kernel, so jitter includes some scheduler noise.');
   if (test.agent === 'self-loopback') notes.push('Loopback self-test: traffic never left the server host.');
   $('#notes').innerHTML = notes.map((n) => `<p>${esc(n)}</p>`).join('');
@@ -420,7 +420,7 @@ async function browserStage(stage, set, test, idx, abort) {
   const res = { ...stage, rtt: rttStats(rtts, pSent) };
   if (rx && dFin) res.down = rx.result(dFin.sent, dFin.sent_mbps, dur, dFin.msg_size);
   if (upRes) res.up = upRes;
-  if (abort.aborted) res.error = 'aborted';
+  if ((doDown && !res.down) || (doUp && !res.up)) res.error = 'Incomplete WebSocket transfer'; if (abort.aborted) res.error = 'aborted';
   return res;
 }
 async function runBrowserTest() {

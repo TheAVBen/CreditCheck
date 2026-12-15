@@ -54,12 +54,12 @@ func DefaultSettings() Settings {
 	return Settings{
 		StageDurationS:  20,
 		IdleDurationS:   10,
-		IdleRateMbps:    0.5,
+		IdleRateMbps:    0.0256,
 		RatesMbps:       []float64{5, 20, 100},
 		Direction:       "both",
 		PacketSize:      1400,
 		ProbeIntervalMs: 20,
-		Dante:           true,
+		Dante:           false,
 		DanteIntervalUs: 1000,
 		DantePacketSize: 300,
 		DanteBudgetMs:   1.0,
@@ -69,7 +69,7 @@ func DefaultSettings() Settings {
 			"rtt_p95_ms":       {Pass: 10, Warn: 30},
 			"added_latency_ms": {Pass: 5, Warn: 20},
 			"jitter_ms":        {Pass: 1, Warn: 5},
-			"dante_late_pct":   {Pass: 0, Warn: 0.01},
+			"dante_late_pct":   {Pass: 0.001, Warn: 0.05},
 		},
 	}
 }

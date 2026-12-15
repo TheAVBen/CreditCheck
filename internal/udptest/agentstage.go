@@ -149,7 +149,7 @@ func RunAgentStage(spec StageSpec, host string, stop <-chan struct{}, report fun
 	var dup *Sender
 	if timing != nil {
 		dup = &Sender{Conn: timing.conn, Session: spec.Session, Stream: proto.StreamDanteUp, IPSize: spec.DantePacketSize,
-			Interval: time.Duration(spec.DanteIntervalUs) * time.Microsecond, Precise: true}
+			Interval: time.Duration(spec.DanteIntervalUs) * time.Microsecond}
 		wg.Add(1)
 		go func() { defer wg.Done(); dup.Run(dur, stop) }()
 	}
