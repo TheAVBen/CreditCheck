@@ -24,9 +24,9 @@ const state = {
     const n = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     document.documentElement.dataset.theme = n; b.textContent = n === 'dark' ? 'Light' : 'Dark';
     try { localStorage.setItem('nc-theme', n); } catch (e) {}
-    charts.forEach((c) => c.draw());
+    charts.forEach((c) => { c.draw(); });
   };
-  document.addEventListener('DOMContentLoaded', () => $('.conn').appendChild(b));
+  document.addEventListener('DOMContentLoaded', () => $('.toolbar').prepend(b));
 })();
 
 /* ------------------------------------------------------------------ utils */
@@ -57,7 +57,7 @@ class LineChart {
     new ResizeObserver(() => this.draw()).observe(canvas);
   }
   legend() {
-    this.legendEl.innerHTML = this.series.map((s) => `<span><i class="${s.dash ? 'dash' : ''}" style="border-color:${css(s.color)}"></i>${esc(s.name)}</span>`).join('');
+    this.legendEl.innerHTML = this.series.map((s) => `<span><i class="${s.dash === 'dot' ? 'dot' : s.dash ? 'dash' : ''}" style="border-color:var(${s.color})"></i>${esc(s.name)}</span>`).join('');
   }
   reset(xMax, marks) { this.data = {}; this.refs = []; this.xMax = xMax; this.marks = marks || []; this.draw(); }
   add(key, x, y) { if (y === null || y === undefined || Number.isNaN(y)) return; (this.data[key] ||= []).push([x, y]); this.schedule(); }
@@ -75,20 +75,20 @@ class LineChart {
     for (const r of this.refs) ymax = Math.max(ymax, r.y);
     ymax = niceCeil(ymax * 1.08);
     const X = (x) => L + Math.min(1, x / this.xMax) * pw, Y = (y) => T + ph - (y / ymax) * ph;
-    const font = (sz, wt = 400) => `${wt} ${sz}px ui-monospace, Menlo, Consolas, monospace`;
+    const font = (sz, wt = 400) => `${wt} ${sz}px ${css('--mono')}`;
+    const grid = Object.values(this.data).some(points => points.length >= 5);
     // grid
     g.strokeStyle = css('--line'); g.globalAlpha = .6; g.lineWidth = 1; g.fillStyle = css('--muted'); g.font = font(10);
     g.textAlign = 'right'; g.textBaseline = 'middle';
     for (let i = 0; i <= 4; i++) {
       const v = ymax * i / 4, y = Math.round(Y(v)) + .5;
-      g.beginPath(); g.moveTo(L, y); g.lineTo(w - R, y); g.stroke();
+      if (grid) { g.beginPath(); g.moveTo(L, y); g.lineTo(w - R, y); g.stroke(); }
       g.globalAlpha = 1; g.fillText(trimNum(v), L - 6, y); g.globalAlpha = .6;
     }
     // stage marks
     g.textAlign = 'left'; g.textBaseline = 'top'; g.font = `700 9px ${css('--font') || 'sans-serif'}`;
     for (const m of this.marks) {
       const x = Math.round(X(m.x)) + .5;
-      g.globalAlpha = .6; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(x, T - 4); g.lineTo(x, T + ph); g.stroke(); g.setLineDash([]);
       g.globalAlpha = 1; g.fillStyle = css('--muted'); g.fillText(m.label.toUpperCase(), x + 4, 2);
     }
     g.globalAlpha = 1;
@@ -99,7 +99,7 @@ class LineChart {
     // series
     for (const s of this.series) {
       const pts = this.data[s.key]; if (!pts || !pts.length) continue;
-      g.strokeStyle = css(s.color); g.lineWidth = 2; g.setLineDash(s.dash ? [6, 4] : []); g.lineJoin = 'round';
+      g.strokeStyle = css(s.color); g.lineWidth = 2; g.setLineDash(s.dash === 'dot' ? [2, 3] : s.dash ? [6, 4] : []); g.lineJoin = 'round';
       g.beginPath();
       let prev = null;
       for (const [x, y] of pts) {
@@ -128,7 +128,7 @@ function initCharts() {
     { key: 'avg', name: 'Avg', color: '--s-down' }, { key: 'max', name: 'Max', color: '--s-ref', dash: true }]);
   cJit = new LineChart($('#c-jit'), $('#lg-jit'), [
     { key: 'down', name: 'Down', color: '--s-down' }, { key: 'up', name: 'Up', color: '--s-up', dash: true },
-    { key: 'dd', name: 'Dante down', color: '--marker-text' }]);
+    { key: 'dd', name: 'Dante down', color: '--s-dante', dash: 'dot' }]);
   cLoss = new LineChart($('#c-loss'), $('#lg-loss'), [
     { key: 'down', name: 'Down', color: '--s-down' }, { key: 'up', name: 'Up', color: '--s-up', dash: true }]);
   cJit.yMin = 0.05; cRtt.yMin = 0.2; cLoss.yMin = 0.1;
@@ -144,6 +144,9 @@ function resetCharts(test) {
   const marks = test.stages.map((s, i) => ({ x: off[i], label: s.kind === 'idle' ? 'Idle' : s.name.replace(' Mbit/s', 'M') }));
   charts.forEach((c) => c.reset(total, marks));
   test.stages.forEach((s, i) => { if (s.kind === 'load') cTp.ref(off[i], off[i] + s.duration_s, s.target_mbps); });
+  const browser = test.mode === 'browser';
+  cLoss.c.closest('.chart').hidden = browser;
+  cJit.legendEl.lastElementChild.hidden = browser || !test.settings?.dante;
   $('#charts').hidden = false;
 }
 function plotEvent(test, ev) {
@@ -157,16 +160,16 @@ function plotEvent(test, ev) {
 }
 
 /* --------------------------------------------------------- render: status */
-function planText(s) {
-  const dir = { both: 'both directions at once', up: 'upload only', down: 'download only' }[s.direction];
-  const tgt = $('#target').value;
-  const parts = [];
-  if (s.idle_duration_s > 0) parts.push(`idle ${s.idle_duration_s} s`);
-  parts.push(`${s.rates_mbps.join(' / ')} Mbit/s × ${s.stage_duration_s} s`);
-  parts.push(dir);
-  if (s.dante && tgt !== BROWSER) parts.push('Dante 1 ms stream on');
-  const total = s.idle_duration_s + s.rates_mbps.length * s.stage_duration_s;
-  return parts.join(' · ') + ` · about ${Math.ceil(total / 60 * 10) / 10} min`;
+function renderPlan(s) {
+  const direction = { both: 'Both ways', up: 'Upload', down: 'Download' }[s.direction];
+  const audio = s.dante && $('#target').value !== BROWSER;
+  const stages = s.rates_mbps.map(rate => [direction, `${rate} Mbit/s`, s.stage_duration_s]);
+  if (s.idle_duration_s) stages.unshift(['Baseline', 'Idle', s.idle_duration_s]);
+  const seconds = s.idle_duration_s + s.rates_mbps.length * s.stage_duration_s;
+  $('#duration').textContent = `${seconds} s total sampling`;
+  $('#plan').innerHTML = stages.map(([label, value, duration]) =>
+    `<div class="chip"><div class="s">${esc(label)}</div><div class="n mono">${esc(value)}</div><span class="mono">${esc(duration)} s</span></div>`
+  ).join('') + (audio ? '<div class="chip"><div class="s">Dante-style</div><div class="n mono">1 ms</div>Loaded stages</div>' : '');
 }
 function renderTargets() {
   const sel = $('#target'), cur = sel.value;
@@ -181,12 +184,12 @@ function renderTargets() {
 function renderTargetHelp() {
   const v = $('#target').value, a = state.agents.find((x) => x.name === v);
   let h;
-  if (v === BROWSER) h = 'Runs paced load over WebSocket between this device and the server. Good for checking a laptop or Wi-Fi client. TCP hides loss as retransmissions, so for UDP loss and Dante timing use an agent.';
-  else if (a && a.self) h = 'Loops traffic inside the server host. This checks the tool and the host, not the network. To test the network, run an agent on a second machine (see README).';
+  if (v === BROWSER) h = 'WebSocket test from this device. Select a UDP agent for packet loss and Dante timing.';
+  else if (a && a.self) h = 'Server self-test only. Select a remote agent to measure the LAN.';
   else if (a) h = `UDP test between this server and agent "${a.name}" at ${a.addr}${a.kernel_ts ? ', kernel receive timestamps' : ''}.`;
   else h = '';
   $('#targetHelp').textContent = h;
-  if (state.settings) $('#plan').textContent = planText(state.settings);
+  if (state.settings) renderPlan(state.settings);
 }
 
 /* -------------------------------------------------------- render: progress */
@@ -201,6 +204,7 @@ function renderProgress(test) {
     if (s.error) st = 'Error';
     return `<div class="chip ${cls}"><div class="n">${esc(s.name)}</div><div class="s">${esc(st)}</div></div>`;
   }).join('');
+  $('#bar').parentElement.hidden = !running;
   if (!running) $('#bar').style.width = '100%';
 }
 setInterval(() => {
@@ -212,6 +216,13 @@ setInterval(() => {
 }, 250);
 
 /* --------------------------------------------------------- render: results */
+function labelCells(table) {
+  const headings = Array.from(table.tHead.rows[0].cells, cell => cell.textContent);
+  for (const row of table.tBodies[0].rows) {
+    if (row.cells.length !== headings.length) continue;
+    Array.from(row.cells).forEach((cell, index) => { cell.dataset.label = headings[index]; });
+  }
+}
 function pair(a, b, d, key) {
   const v = (s) => (s ? fmt(s[key], d) : '–');
   return `${v(a)} / ${v(b)}`;
@@ -219,7 +230,7 @@ function pair(a, b, d, key) {
 function renderResults(test) {
   $('#resultsCard').hidden = false;
   const when = new Date(test.started_at).toLocaleString();
-  $('#resultsTitle').innerHTML = `${esc(test.agent)}${test.label ? ' · ' + esc(test.label) : ''} <span class="label">${esc(when)}</span> ${test.status !== 'running' ? ratingPill(test.rating) : ''}`;
+  $('#resultsTitle').innerHTML = `${esc(test.agent)}${test.label ? ' · ' + esc(test.label) : ''} <span class="label mono">${esc(when)}</span> ${test.status !== 'running' ? ratingPill(test.rating) : ''}`;
   const hasDante = test.stages.some((s) => s.dante_up || s.dante_down);
   const head = `<thead><tr><th>Stage</th><th>Down Mbit/s</th><th>Up Mbit/s</th><th>Loss d / u %</th><th>RTT p50 / p95 ms</th><th>+Latency ms</th><th>Jitter d / u ms</th><th>PDV p99 d / u ms</th>${hasDante ? '<th>Dante late %</th><th>Dante min latency</th>' : ''}<th>Rating</th></tr></thead>`;
   const rows = test.stages.map((s, i) => {
@@ -249,8 +260,22 @@ function renderResults(test) {
     return main + `<tr class="detail"><td colspan="${hasDante ? 11 : 9}"><div class="metric-list">${ms || '<span class="empty">No rated metrics.</span>'}</div><div class="notes">${extra.map((e) => `<p class="mono">${esc(e)}</p>`).join('')}</div></td></tr>`;
   }).join('');
   $('#resultsTable').innerHTML = head + `<tbody>${rows || '<tr><td class="empty" colspan="9">Waiting for the first stage.</td></tr>'}</tbody>`;
-  $('#resultsTable').querySelectorAll('tr.stage').forEach((tr) => tr.onclick = () => {
-    const i = +tr.dataset.i; state.openRows.has(i) ? state.openRows.delete(i) : state.openRows.add(i); renderResults(state.test);
+  labelCells($('#resultsTable'));
+  $('#resultsTable').querySelectorAll('tr.stage').forEach((tr) => {
+    tr.tabIndex = 0;
+    tr.setAttribute('aria-expanded', state.openRows.has(+tr.dataset.i));
+    tr.onkeydown = e => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      tr.click();
+      $(`#resultsTable [data-i="${tr.dataset.i}"]`).focus();
+    };
+    tr.onclick = () => {
+      const i = +tr.dataset.i;
+      if (state.openRows.has(i)) state.openRows.delete(i);
+      else state.openRows.add(i);
+      renderResults(state.test);
+    };
   });
   const acts = test.id && test.status !== 'running'
     ? `<a class="btn small" href="api/results/${esc(test.id)}?download=1">JSON</a><a class="btn small" href="api/results/${esc(test.id)}/csv">CSV</a>` : '';
@@ -268,9 +293,10 @@ async function loadHistory() {
   try { list = await api('api/results'); } catch (e) { $('#historyTable').innerHTML = `<tr><td class="empty">${esc(e.message)}</td></tr>`; return; }
   if (!list.length) { $('#historyTable').innerHTML = '<tr><td class="empty">No saved tests yet.</td></tr>'; return; }
   $('#historyTable').innerHTML = `<thead><tr><th>When</th><th>Far end</th><th>Label</th><th>Stages</th><th>Rating</th><th></th></tr></thead><tbody>` +
-    list.map((t) => `<tr><td class="txt">${esc(new Date(t.started_at).toLocaleString())}</td><td class="txt">${esc(t.agent)}${t.mode === 'browser' ? ' <span class="label">browser</span>' : ''}</td>
+    list.map((t) => `<tr><td>${esc(new Date(t.started_at).toLocaleString())}</td><td class="txt">${esc(t.agent)}${t.mode === 'browser' ? ' <span class="label">browser</span>' : ''}</td>
       <td class="txt">${esc(t.label || '')}</td><td>${t.stages.length}</td><td>${ratingPill(t.rating)}</td>
       <td><div class="actions"><button class="small" data-view="${esc(t.id)}">View</button><a class="btn small" href="api/results/${esc(t.id)}?download=1">JSON</a><a class="btn small" href="api/results/${esc(t.id)}/csv">CSV</a><button class="small ghost" data-del="${esc(t.id)}">Delete</button></div></td></tr>`).join('') + '</tbody>';
+  labelCells($('#historyTable'));
   $('#historyTable').querySelectorAll('[data-view]').forEach((b) => b.onclick = async () => {
     if (state.live) return;
     const t = await api(`api/results/${b.dataset.view}`);
@@ -313,7 +339,7 @@ function onTestEvent(t) {
   if (!state.live) { state.stageStart = null; loadHistory(); }
 }
 function setRunning(on) {
-  $('#startBtn').disabled = on; $('#stopBtn').hidden = !on; $('#settingsBtn').disabled = on; $('#target').disabled = on;
+  $('#startBtn').hidden = on; $('#stopBtn').hidden = !on; $('#settingsBtn').disabled = on; $('#target').disabled = on;
 }
 async function startTest() {
   const target = $('#target').value;

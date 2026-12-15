@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Network load test</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232c2b3b'/%3E%3Ctext x='16' y='22' font-family='Arial' font-weight='800' font-size='15' text-anchor='middle' fill='%23ffcc02'%3E.tv%3C/text%3E%3C/svg%3E">
+<title>Sound Credit TV · Network load test</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232c2b3b'/%3E%3Ctext x='16' y='22' font-family='Montserrat,sans-serif' font-weight='800' font-size='15' text-anchor='middle' fill='%23ffcc02'%3E.tv%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="fonts/montserrat.css">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="app.css">
@@ -15,7 +15,12 @@
     <span class="wordmark">soundcredit<span class="tv">.tv</span></span>
     <div class="app-name">Network load test</div>
   </div>
-  <div class="conn"><span id="connLight" class="light"></span><span id="connText" class="label">Connecting</span></div>
+  <div class="conn" role="status"><span id="connLight" class="light"></span><span id="connText" class="label">Connecting</span></div>
+  <div class="actions toolbar">
+    <button id="settingsBtn" class="ghost">Settings</button>
+    <button id="startBtn" class="primary">Start test</button>
+    <button id="stopBtn" class="danger" hidden>Stop test</button>
+  </div>
 </header>
 
 <main>
@@ -31,12 +36,8 @@
       </label>
     </div>
     <p id="targetHelp" class="help"></p>
-    <p id="plan" class="plan mono"></p>
-    <div class="actions">
-      <button id="startBtn" class="primary">Start test</button>
-      <button id="stopBtn" class="danger" hidden>Stop</button>
-      <button id="settingsBtn" class="ghost">Settings</button>
-    </div>
+    <div class="row-between plan-head"><span class="label">Test sequence</span><span class="mono" id="duration"></span></div>
+    <div id="plan" class="plan"></div>
   </section>
 
   <section class="card" id="progressCard" hidden>
@@ -67,7 +68,7 @@
       <div class="actions" id="resultActions"></div>
     </div>
     <div class="table-wrap"><table id="resultsTable" class="results"></table></div>
-    <p class="help">Select a row for the per-metric ratings. d = server→far end, u = far end→server. Thresholds are in Settings.</p>
+    <p class="help">Select a stage for ratings. Down runs from server to far end. Up runs in reverse.</p>
     <div id="notes" class="notes"></div>
   </section>
 
@@ -80,9 +81,10 @@
   </section>
 </main>
 
-<dialog id="settingsDlg">
+<dialog id="settingsDlg" aria-labelledby="settingsTitle">
   <form method="dialog" id="settingsForm">
-    <h2>Settings</h2>
+    <h2 id="settingsTitle">Test settings</h2>
+    <div class="settings-body">
     <div class="form-grid">
       <label class="field"><span class="label">Stage rates, Mbit/s</span><input name="rates" placeholder="5, 20, 100"></label>
       <label class="field"><span class="label">Seconds per stage</span><input name="stage_duration_s" type="number" min="1" max="600"></label>
@@ -97,13 +99,15 @@
     </div>
     <h3 class="label">Thresholds</h3>
     <table class="thresholds" id="thTable"></table>
-    <p class="help">Throughput passes at or above its values; every other metric passes at or below them.</p>
+    <p class="help">Throughput must meet or exceed its threshold. Other metrics must stay at or below theirs.</p>
+    </div>
+    <p id="settingsErr" class="err" role="alert"></p>
     <div class="actions end">
       <button type="button" id="resetBtn" class="ghost">Reset defaults</button>
       <button type="button" id="cancelBtn">Cancel</button>
       <button type="submit" id="saveBtn" class="primary">Save</button>
     </div>
-    <p id="settingsErr" class="err"></p>
+
   </form>
 </dialog>
 
