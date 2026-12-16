@@ -1,0 +1,6 @@
+.git
+dist
+data
+netcheck
+*.md
+!README.md

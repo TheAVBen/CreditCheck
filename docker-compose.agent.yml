@@ -1,0 +1,13 @@
+# netcheck agent: the far end of the UDP test. Run it on a second machine
+# (another Docker host, a NUC in the truck, a flypack PC) with the same image.
+# It dials out to the server, so nothing needs to be opened on the agent side.
+services:
+  netcheck-agent:
+    image: netcheck:latest
+    container_name: netcheck-agent
+    command: ["agent"]
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      NETCHECK_SERVER: "http://192.168.1.10:8080"   # <- the netcheck server
+      NETCHECK_AGENT_NAME: "truck-2-flypack"        # shown in the web UI

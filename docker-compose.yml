@@ -1,0 +1,39 @@
+# netcheck server: paste into Portainer > Stacks > Add stack.
+#
+# Host networking is recommended on the Linux Docker host. It avoids Docker's
+# NAT/userland proxy in the UDP path, lets the server see agents' real
+# addresses, and keeps the DSCP EF marking on the Dante-style stream intact.
+# With host networking the "ports:" section is ignored: the container uses
+# 8080/tcp, 9201/udp and 9202/udp on the host directly.
+#
+# Build the image first (or push it to your registry and change "image:"):
+#   docker buildx build --platform linux/amd64,linux/arm64 -t netcheck:latest --load .
+services:
+  netcheck:
+    image: netcheck:latest
+    container_name: netcheck
+    command: ["server"]
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      NETCHECK_HTTP_PORT: "8080"
+      NETCHECK_LOAD_PORT: "9201"      # UDP load + RTT probes
+      NETCHECK_TIMING_PORT: "9202"    # UDP Dante-style 1 ms stream (DSCP EF)
+      NETCHECK_MAX_RATE_MBPS: "1000"  # safety cap for stage rates
+      NETCHECK_SELF_AGENT: "true"     # built-in loopback self-test target
+      # NETCHECK_SERVER_NAME: "rack-a"
+    volumes:
+      - netcheck-data:/data
+    healthcheck:
+      test: ["CMD", "/netcheck", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    # If host networking is not allowed, delete "network_mode: host" and use:
+    # ports:
+    #   - "8080:8080/tcp"
+    #   - "9201:9201/udp"
+    #   - "9202:9202/udp"
+
+volumes:
+  netcheck-data:

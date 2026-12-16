@@ -1,0 +1,176 @@
+/* ============================================================================
+   Sound Credit TV — design tokens
+   Drop this in as-is. Both themes are defined; the page follows the viewer
+   unless it opts out. Every value here was contrast-checked (see
+   scripts/check_contrast.py) — substituting your own hex undoes that.
+   ========================================================================== */
+
+:root {
+  /* --- brand constants: these five never change --- */
+  --sc-navy:   #2c2b3b;
+  --sc-yellow: #ffcc02;
+  --sc-grey:   #f2f2f2;
+  --sc-black:  #111111;
+  --sc-white:  #ffffff;
+
+  /* --- LIGHT theme (default: documents, marketing, admin/CRUD screens) --- */
+  --bg:          #f2f2f2;
+  --surface:     #ffffff;
+  --surface-2:   #f7f7f9;   /* hover */
+  --surface-3:   #e9e9ee;   /* secondary button, chip ground */
+  --well:        #ffffff;   /* inputs */
+  --line:        #e2e8f0;
+  --line-soft:   #eef1f5;
+  --text:        #2c2b3b;
+  --muted:       #64748b;
+
+  --accent:      #ffcc02;   /* FILLS ONLY on light. Never yellow text on white. */
+  --accent-hover:#e5b702;
+  --on-accent:   #2c2b3b;   /* what sits on top of a yellow fill */
+  --accent-text: #8a6a00;   /* the gold for links/text on light — AA on #fff and #f2f2f2 */
+
+  --ok:     #15803d;
+  --warn:   #b45309;
+  --fault:  #b91c1c;
+  --info:   #1d4ed8;
+  --idle:   #94a3b8;
+  --ok-soft:    #dcfce7;
+  --warn-soft:  #fef3c7;
+  --fault-soft: #fee2e2;
+  --info-soft:  #dbeafe;
+
+  --shadow: 0 4px 20px rgba(44,43,59,.12);
+
+  /* --- shape + type: theme-independent --- */
+  --r-sm:   6px;
+  --r:      8px;
+  --r-lg:   12px;
+  --r-pill: 999px;
+
+  --font: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+          'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, Menlo, Consolas, 'SF Mono', monospace;
+}
+
+/* --- DARK theme (default: ops screens, players, anything watched in a gallery
+       or a dim rack room). Redefines tokens only — never colours from scratch. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg:          #2c2b3b;
+    --surface:     #23222f;
+    --surface-2:   #2f2e3e;
+    --surface-3:   #454458;
+    --well:        #111111;
+    --line:        #454458;
+    --line-soft:   #38374a;
+    --text:        #f2f2f2;
+    --muted:       #9b9aad;
+
+    --accent:      #ffcc02;
+    --accent-hover:#e5b702;
+    --on-accent:   #111111;
+    --accent-text: #ffcc02;  /* yellow IS readable on the navy — 9.2:1 */
+
+    /* No --warn in dark. Yellow already means "active" on this ground, so an
+       amber warning reads as an audio/state marker. Use --marker for a second
+       non-fault signal instead; it cannot be mistaken for yellow at a glance. */
+    --ok:      #38d16a;
+    --warn:    #ff9f1a;   /* last resort, and never adjacent to a yellow element */
+    --fault:   #ff4d4f;
+    --info:    #6aa9ff;
+    --marker:  #9b6ff0;
+    --idle:    #6b6a7e;
+    --ok-text:     #38d16a;
+    --fault-text:  #ff6b6d;  /* #ff4d4f is only 4.2:1 — use this when it's text */
+    --marker-text: #b08cff;
+    --ok-soft:    rgba(56,209,106,.14);
+    --warn-soft:  rgba(255,159,26,.14);
+    --fault-soft: rgba(255,77,79,.14);
+    --info-soft:  rgba(106,169,255,.14);
+
+    --shadow: 0 6px 24px rgba(0,0,0,.4);
+  }
+}
+
+/* Explicit toggles win over the system setting, in both directions. */
+:root[data-theme="dark"] {
+  --bg:#2c2b3b; --surface:#23222f; --surface-2:#2f2e3e; --surface-3:#454458;
+  --well:#111111; --line:#454458; --line-soft:#38374a;
+  --text:#f2f2f2; --muted:#9b9aad;
+  --accent:#ffcc02; --accent-hover:#e5b702; --on-accent:#111111; --accent-text:#ffcc02;
+  --ok:#38d16a; --warn:#ff9f1a; --fault:#ff4d4f; --info:#6aa9ff;
+  --marker:#9b6ff0; --idle:#6b6a7e;
+  --ok-text:#38d16a; --fault-text:#ff6b6d; --marker-text:#b08cff;
+  --ok-soft:rgba(56,209,106,.14); --warn-soft:rgba(255,159,26,.14);
+  --fault-soft:rgba(255,77,79,.14); --info-soft:rgba(106,169,255,.14);
+  --shadow:0 6px 24px rgba(0,0,0,.4);
+}
+
+/* ---- base ---- */
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.mono, .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+/* The micro-label. Used for field labels, table headers, tile captions,
+   status words — anywhere a word is naming something rather than saying it. */
+.label {
+  font-size: 10px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .15em; color: var(--muted);
+}
+
+/* ---- buttons ---- */
+button {
+  font-family: inherit; font-size: 12.5px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .06em;
+  cursor: pointer; border: none; border-radius: var(--r);
+  padding: 9px 14px; background: var(--surface-3); color: var(--text);
+  transition: filter .12s;
+}
+button:hover  { filter: brightness(1.15); }
+button:active { transform: scale(.98); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:disabled { opacity: .4; cursor: not-allowed; }
+button.primary { background: var(--accent); color: var(--on-accent); }
+button.primary:hover { background: var(--accent-hover); filter: none; }
+button.danger  { background: var(--fault); color: #fff; }
+button.ghost   { background: transparent; border: 1px solid var(--line); }
+
+/* ---- inputs ---- */
+input, select, textarea {
+  font-family: inherit; font-size: 14px;
+  background: var(--well); border: 1px solid var(--line); color: var(--text);
+  border-radius: var(--r); padding: 9px 11px; width: 100%;
+}
+input:focus, select:focus, textarea:focus {
+  outline: 2px solid var(--accent); border-color: var(--accent);
+}
+
+/* ---- surfaces ---- */
+.card {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--r-lg); padding: 14px 16px;
+}
+
+/* ---- state pill + light ---- */
+.pill {
+  display: inline-block; padding: 3px 10px; border-radius: var(--r-pill);
+  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+}
+.pill.ok    { background: var(--ok-soft);    color: var(--ok-text, var(--ok)); }
+.pill.warn  { background: var(--warn-soft);  color: var(--warn); }
+.pill.fault { background: var(--fault-soft); color: var(--fault-text, var(--fault)); }
+.pill.idle  { background: var(--surface-3);  color: var(--muted); }
+
+.light { /* the status dot */
+  width: 10px; height: 10px; border-radius: 50%; display: inline-block;
+  flex: 0 0 auto; background: var(--idle);
+  box-shadow: 0 0 6px rgba(0,0,0,.5) inset;
+}
+.light.ok { background: var(--ok); } .light.fault { background: var(--fault); }

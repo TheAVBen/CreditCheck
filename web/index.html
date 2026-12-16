@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sound Credit TV · Network load test</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232c2b3b'/%3E%3Ctext x='16' y='22' font-family='Montserrat,sans-serif' font-weight='800' font-size='15' text-anchor='middle' fill='%23ffcc02'%3E.tv%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="fonts/montserrat.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <span class="wordmark">soundcredit<span class="tv">.tv</span></span>
+    <div class="app-name">Network load test</div>
+  </div>
+  <div class="conn" role="status"><span id="connLight" class="light"></span><span id="connText" class="label">Connecting</span></div>
+  <div class="actions toolbar">
+    <button id="settingsBtn" class="ghost">Settings</button>
+    <button id="startBtn" class="primary">Start test</button>
+    <button id="stopBtn" class="danger" hidden>Stop test</button>
+  </div>
+</header>
+
+<main>
+  <section class="card run">
+    <div class="run-grid">
+      <label class="field">
+        <span class="label">Far end</span>
+        <select id="target"></select>
+      </label>
+      <label class="field">
+        <span class="label">Label (optional)</span>
+        <input id="label" maxlength="120" placeholder="e.g. Truck 2, stage box to rack">
+      </label>
+    </div>
+    <p id="targetHelp" class="help"></p>
+    <div class="row-between plan-head"><span class="label">Test sequence</span><span class="mono" id="duration"></span></div>
+    <div id="plan" class="plan"></div>
+  </section>
+
+  <section class="card" id="progressCard" hidden>
+    <div class="row-between">
+      <div>
+        <div class="label">Progress</div>
+        <div id="progressTitle" class="progress-title"></div>
+      </div>
+      <div id="overall"></div>
+    </div>
+    <div id="stageChips" class="chips"></div>
+    <div class="bar"><div id="bar"></div></div>
+  </section>
+
+  <section class="charts" id="charts" hidden>
+    <div class="card chart"><div class="chart-head"><span class="label">Throughput</span><span class="legend" id="lg-tp"></span></div><canvas id="c-tp"></canvas><div class="unit label">Mbit/s</div></div>
+    <div class="card chart"><div class="chart-head"><span class="label">Latency (RTT)</span><span class="legend" id="lg-rtt"></span></div><canvas id="c-rtt"></canvas><div class="unit label">ms</div></div>
+    <div class="card chart"><div class="chart-head"><span class="label">Jitter (RFC 3550)</span><span class="legend" id="lg-jit"></span></div><canvas id="c-jit"></canvas><div class="unit label">ms</div></div>
+    <div class="card chart"><div class="chart-head"><span class="label" id="c4title">Packet loss</span><span class="legend" id="lg-loss"></span></div><canvas id="c-loss"></canvas><div class="unit label" id="c4unit">% per second</div></div>
+  </section>
+
+  <section class="card" id="resultsCard" hidden>
+    <div class="row-between">
+      <div>
+        <div class="label">Results</div>
+        <div id="resultsTitle" class="progress-title"></div>
+      </div>
+      <div class="actions" id="resultActions"></div>
+    </div>
+    <div class="table-wrap"><table id="resultsTable" class="results"></table></div>
+    <p class="help">Select a stage for ratings. Down runs from server to far end. Up runs in reverse.</p>
+    <div id="notes" class="notes"></div>
+  </section>
+
+  <section class="card">
+    <div class="row-between">
+      <div class="label">History</div>
+      <div class="actions"><a class="btn ghost" href="api/results.csv" download>Export all CSV</a></div>
+    </div>
+    <div class="table-wrap"><table id="historyTable" class="history"></table></div>
+  </section>
+</main>
+
+<dialog id="settingsDlg" aria-labelledby="settingsTitle">
+  <form method="dialog" id="settingsForm">
+    <h2 id="settingsTitle">Test settings</h2>
+    <div class="settings-body">
+    <div class="form-grid">
+      <label class="field"><span class="label">Stage rates, Mbit/s</span><input name="rates" placeholder="5, 20, 100"></label>
+      <label class="field"><span class="label">Seconds per stage</span><input name="stage_duration_s" type="number" min="1" max="600"></label>
+      <label class="field"><span class="label">Idle baseline, s (0 = off)</span><input name="idle_duration_s" type="number" min="0" max="600"></label>
+      <label class="field"><span class="label">Direction</span>
+        <select name="direction"><option value="both">Both, simultaneous</option><option value="down">Down only (server → far end)</option><option value="up">Up only (far end → server)</option></select></label>
+      <label class="field"><span class="label">Packet size, bytes (IP)</span><input name="packet_size" type="number" min="64" max="9000"></label>
+      <label class="field"><span class="label">RTT probe interval, ms</span><input name="probe_interval_ms" type="number" min="5" max="1000"></label>
+      <label class="field check"><input name="dante" type="checkbox"><span>Dante-style 1 ms timing stream (agent mode, DSCP EF)</span></label>
+      <label class="field"><span class="label">Dante latency budget, ms</span><input name="dante_budget_ms" type="number" step="0.25" min="0.25"></label>
+      <label class="field"><span class="label">Dante packet size, bytes</span><input name="dante_packet_size" type="number" min="64" max="1500"></label>
+    </div>
+    <h3 class="label">Thresholds</h3>
+    <table class="thresholds" id="thTable"></table>
+    <p class="help">Throughput must meet or exceed its threshold. Other metrics must stay at or below theirs.</p>
+    </div>
+    <p id="settingsErr" class="err" role="alert"></p>
+    <div class="actions end">
+      <button type="button" id="resetBtn" class="ghost">Reset defaults</button>
+      <button type="button" id="cancelBtn">Cancel</button>
+      <button type="submit" id="saveBtn" class="primary">Save</button>
+    </div>
+
+  </form>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
